@@ -62,20 +62,34 @@ main>label,.row>*{min-width:0}.row button{white-space:normal;overflow-wrap:anywh
 }
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding-bottom:16px}
 .workspace{flex:1 0 auto}
-#review{scroll-margin:16px}
+#review{width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);overflow:auto;margin:auto;padding:24px;border:1px solid #dce4e4;border-radius:18px;background:white;color:#16343b;box-shadow:0 24px 80px #0a302c40,0 2px 8px #0a302c1a}
+#review::backdrop{background:rgba(12,40,44,.42);backdrop-filter:blur(3px);animation:reviewBackdropIn .2s ease-out}
+#review[open]{animation:reviewIn .22s cubic-bezier(.2,.8,.2,1)}
+#review[open] .stephead{animation:reviewTitleIn .24s ease-out}
 .stephead,#steps{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 #steps[hidden],#review[hidden]{display:none}
-#review h2{padding:0;font-size:17px}
+.stepmeta{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#review h2{padding:0;margin:0;font-size:20px;letter-spacing:-.2px}
 #position{font-size:14px;font-weight:600;color:#00685e}
-#review button{min-height:44px}
+#review button{min-height:44px;transition:background .15s ease,border-color .15s ease,color .15s ease,transform .12s ease}
+#review button:active{transform:translateY(1px)}
 #rows .row{margin-top:10px;padding:14px 0}
-#switchList{border:none;background:transparent;text-decoration:underline;text-underline-offset:3px;padding:4px 0;font-size:14px}
-#steps{border-top:1px solid #dde6e3;padding-top:10px}
+#rows.step-forward{animation:stepForward .22s cubic-bezier(.2,.8,.2,1)}
+#rows.step-back{animation:stepBack .22s cubic-bezier(.2,.8,.2,1)}
+#skipReview,#switchList{border:none;background:transparent;text-decoration:underline;text-underline-offset:3px;padding:4px 0;font-size:14px;min-height:auto;color:#00685e}
+#skipReview:hover,#switchList:hover{background:transparent;color:#004d47}
+#switchList{margin-top:10px}
+#steps{border-top:1px solid #dde6e3;padding-top:10px;margin-top:12px}
 #steps button{min-width:84px}
-#review.compact{padding:0;border:0;background:none;margin-top:6px}
-#review.compact .stephead{display:none}
 #review:focus{outline:none}
-@media(max-width:720px){#review .row button{width:100%;margin:4px 0;text-align:left}}
+@keyframes reviewIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes reviewBackdropIn{from{opacity:0}to{opacity:1}}
+@keyframes reviewTitleIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+@keyframes stepForward{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@keyframes stepBack{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+body.review-open{overflow:hidden}
+@media(max-width:720px){#review{width:calc(100vw - 20px);max-height:calc(100dvh - 20px);padding:18px;border-radius:16px}#review .row button{width:100%;margin:4px 0;text-align:left}#review h2{font-size:19px}}
+@media(prefers-reduced-motion:reduce){#review[open],#review::backdrop,#review[open] .stephead,#rows.step-forward,#rows.step-back{animation:none}#review button{transition:none}}
 </style>
 <div class="workspace">
 <header><h1><svg width="43" height="43" viewBox="0 0 28 28" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v20M25 4v20M8 14h12M14 8v12"/></svg>Medical Spaces</h1>
@@ -97,13 +111,13 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;paddi
 
 <main><label>Original<textarea id=input rows=11 spellcheck=false autocomplete=off autocorrect=off placeholder="Paste text here or try the demo"></textarea></label>
 <label>Preview<textarea id=output rows=11 readonly spellcheck=false placeholder="Your reviewed text will appear here"></textarea></label></main>
-<div class=actions><span id=status role=status></span><nav aria-label="Text actions"><button id=clear>Clear</button><button id=run class=primary aria-keyshortcuts="Control+Enter Meta+Enter">Format</button><button id=copy class=primary disabled>Copy</button></nav></div>
-<section id=review hidden tabindex="-1" aria-labelledby="stepTitle">
-<div class=stephead aria-live="polite" aria-atomic="true"><h2 id=stepTitle>Review spacing</h2><span id=position></span></div>
+<div class=actions><button id=reviewAuto hidden>Review suggestions</button><span id=status role=status></span><nav aria-label="Text actions"><button id=clear>Clear</button><button id=run class=primary aria-keyshortcuts="Control+Enter Meta+Enter">Format</button><button id=copy class=primary disabled>Copy</button></nav></div>
+<dialog id=review tabindex="-1" aria-labelledby="stepTitle">
+<div class=stephead><div class=stepmeta aria-live="polite" aria-atomic="true"><h2 id=stepTitle>Review</h2><span id=position></span></div><button id=skipReview>Skip all review</button></div>
 <div id=rows></div>
 <nav id=steps aria-label="Review navigation"><button id=prev>Back</button><button id=next>Next</button></nav>
 <button id=switchList hidden></button>
-</section>
+</dialog>
 </div>
 <footer>Medical Spaces v3.7 · <a id=credits href="sources.html" target="_blank" rel="noopener noreferrer">Sources and licensing</a> · <a id=repo href="https://github.com/steveafrost/medical-spaces" target="_blank" rel="noopener noreferrer">GitHub repository</a></footer>
 <script>
@@ -346,10 +360,12 @@ for(const event of ['pointerdown','focusin'])document.addEventListener(event,e=>
 });
 
 let uncertain=[],automatic=[],queue=[],index=0;
-function reset(){uncertain=[];automatic=[];queue=[];index=0;epoch++;items=[];source='';$('output').value='';$('copy').disabled=true;$('review').hidden=true;$('rows').replaceChildren();statusMsg('')}
+function closeReview(){const panel=$('review');if(panel.open)panel.close();document.body.classList.remove('review-open')}
+function reset(){uncertain=[];automatic=[];queue=[];index=0;epoch++;items=[];source='';$('output').value='';$('copy').disabled=true;closeReview();$('rows').replaceChildren();$('rows').className='';$('reviewAuto').hidden=true;statusMsg('')}
+function syncReviewButton(){const b=$('reviewAuto');const show=!!source&&!uncertain.length&&automatic.length>0;b.hidden=!show;if(show)b.textContent='Review suggestions ('+automatic.length+')'}
 function update(){let out=[],i=0,count=0;for(let x of items){out.push(source.slice(i,x.at),x.value);i=x.at+x.word.length;if(x.value!==x.word&&x.kind!=='ambiguous')count++}out.push(source.slice(i));const preview=punctuation(out.join(''));
  if(preview.replaceAll(' ','')!==source.replaceAll(' ','')){reset();statusMsg('Text check failed. Preview cleared.');return}
- $('output').value=preview;$('copy').disabled=!source;const remaining=uncertain.filter(x=>x.votedReading===undefined).length;
+ $('output').value=preview;$('copy').disabled=!source;syncReviewButton();const remaining=uncertain.filter(x=>x.votedReading===undefined).length;
  statusMsg(count+' changed'+(uncertain.length?' · '+(remaining?remaining+' left to review':'Review complete'):''))}
 async function run(){
  if(source&&source===$('input').value&&$('output').value)return;
@@ -370,26 +386,32 @@ async function run(){
  uncertain=items.filter(x=>x.kind==='ambiguous'&&x.options.length);
  automatic=items.filter(x=>x.kind==='suggested'&&x.options.length);
  update();
- if(uncertain.length||automatic.length)showStep(uncertain,0,!!uncertain.length)
+ if(uncertain.length)showStep(uncertain,0,true)
+}
+function finishReview(){closeReview()}
+function skipAllReview(){
+ closeReview();
+ const changed=items.filter(x=>x.value!==x.word&&x.kind!=='ambiguous').length;
+ statusMsg(changed+' changed · Review skipped');
 }
 let lastAutomatic=0,lastUncertain=0;
 function showStep(list,n,focus=true){
+ const previousIndex=index,sameQueue=list===queue,dir=sameQueue&&n<previousIndex?'back':'forward';
  queue=list;index=n;
  const manual=list===uncertain, x=list[n], panel=$('review');
  if(manual)lastUncertain=n;else lastAutomatic=n;
- panel.hidden=false;panel.classList.toggle('compact',!x);
- $('rows').replaceChildren();
- $('stepTitle').textContent=manual?(list.some(v=>v.votedReading===undefined)?'Review ambiguous spacing':'Review complete'):'Automatic suggestions';
+ if(!panel.open){panel.showModal();document.body.classList.add('review-open')}
+ $('rows').replaceChildren();$('rows').className='';
+ void $('rows').offsetWidth;
+ $('stepTitle').textContent='Review';
  $('position').textContent=x?(n+1)+' of '+list.length:'';
  $('steps').hidden=list.length<2;
  $('prev').disabled=n===0;
  $('next').disabled=n===list.length-1;
  const toggle=$('switchList');
- toggle.hidden=manual&&!automatic.length;
- toggle.textContent=manual?'Review automatic suggestions ('+automatic.length+')':uncertain.length?'Back to ambiguous spacing':'Hide automatic suggestions';
- toggle.onclick=()=>manual?showStep(automatic,lastAutomatic):showStep(uncertain,lastUncertain);
- if(!x)return;
- if(focus)panel.focus({preventScroll:true});
+ if(manual){toggle.hidden=!automatic.length;toggle.textContent='Review automatic suggestions ('+automatic.length+')';toggle.onclick=()=>showStep(automatic,lastAutomatic)}
+ else{toggle.hidden=false;toggle.textContent=uncertain.length?'Back to ambiguous spacing':'Close review';toggle.onclick=()=>{if(uncertain.length)showStep(uncertain,lastUncertain);else closeReview()}}
+ if(!x){$('rows').className='step-'+dir;return}
  const word=x.word,r=x;
  let row=document.createElement('div');row.className='row';row.dataset.kind=r.kind;
  let info=document.createElement('div'),title=document.createElement('b'),tag=document.createElement('small');
@@ -399,13 +421,17 @@ function showStep(list,n,focus=true){
  if(manual){
   let next=list.findIndex((v,j)=>j>index&&v.votedReading===undefined);
   if(next<0)next=list.findIndex(v=>v.votedReading===undefined);
-  if(next>=0)showStep(list,next);else $('stepTitle').textContent='Review complete'
+  if(next>=0)showStep(list,next);else finishReview()
  }};group.append(b)}}
  $('rows').append(row);
- if(focus)panel.scrollIntoView({block:'nearest'})
+ $('rows').className='step-'+dir;
+ if(focus)panel.focus({preventScroll:true})
 }
 $('prev').onclick=()=>{if(index>0)showStep(queue,index-1)};
 $('next').onclick=()=>{if(index+1<queue.length)showStep(queue,index+1)};
+$('skipReview').onclick=skipAllReview;
+$('review').addEventListener('cancel',e=>{e.preventDefault();skipAllReview()});
+$('reviewAuto').onclick=()=>{if(automatic.length)showStep(automatic,0,true)};
 $('input').onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();run()}};
 $('run').onclick=run;$('input').oninput=$('terms').oninput=reset;
 $('clear').onclick=()=>{$('input').value='';reset();$('input').focus()};
