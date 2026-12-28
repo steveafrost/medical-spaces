@@ -110,7 +110,7 @@ body.review-open{overflow:hidden}
 <p>Restore missing spaces, then check each suggestion against the original. Runs locally.</p>
 
 <main><label>Original<textarea id=input rows=11 spellcheck=false autocomplete=off autocorrect=off placeholder="Paste text here or try the demo"></textarea></label>
-<label>Preview<textarea id=output rows=11 readonly spellcheck=false placeholder="Your reviewed text will appear here"></textarea></label></main>
+<label>Preview<textarea id=output rows=11 readonly spellcheck=false autocomplete=off placeholder="Your reviewed text will appear here"></textarea></label></main>
 <div class=actions><button id=reviewAuto hidden>Review suggestions</button><span id=status role=status></span><nav aria-label="Text actions"><button id=clear>Clear</button><button id=run class=primary aria-keyshortcuts="Control+Enter Meta+Enter">Format</button><button id=copy class=primary disabled>Copy</button></nav></div>
 <dialog id=review tabindex="-1" aria-labelledby="stepTitle">
 <div class=stephead><div class=stepmeta aria-live="polite" aria-atomic="true"><h2 id=stepTitle>Review</h2><span id=position></span></div><button id=skipReview>Skip all review</button></div>
@@ -444,4 +444,7 @@ $('apply').onclick=()=>{try{configure($('terms').value);dictionaryMessage('Custo
 $('importBtn').onclick=()=>$('file').click();
 $('file').onchange=async e=>{try{let a=parse(await e.target.files[0].text());$('terms').value=[...new Set([...parse($('terms').value),...a])].join('\n');reset();$('apply').click()}catch(err){dictionaryMessage(err.message)}finally{e.target.value=''}};
 $('save').onclick=()=>{try{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([parse($('terms').value).join('\n')+'\n'],{type:'text/plain'}));a.download='CustomTerms.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}catch(e){dictionaryMessage(e.message)}};
+function clearPanesOnLoad(){$('input').value='';reset();$('input').scrollTop=$('output').scrollTop=0}
+window.addEventListener('pageshow',clearPanesOnLoad);
+clearPanesOnLoad();
 </script></html>
