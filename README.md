@@ -7,11 +7,11 @@ Static browser tool for restoring missing spaces in medical text, using an embed
 This repository is a **static export recovered from the production Vercel deployment** for [medical-spaces.vercel.app](https://medical-spaces.vercel.app/).
 
 - Vercel project: `medical-spaces` (`steve-frosts-projects`), no linked Git repository and deployment source `drop`.
-- Production deployment used for recovery: `dpl_E7Pu7v528vFDtr8MiP1vAGu6KpYm`.
+- Production deployment used for recovery: `dpl_AjCP7roM8bNBAA1LgviFaDGCGzoK` (the live deployment changed once during the import; this repository was updated to the newer production deployment).
 - The deployment contains exactly these three source files. They matched the live production responses byte-for-byte at retrieval:
-  - `index.html` SHA-256 `dcfdec11dc7cd22338636a7868ef148820f4d3371635c4f2e4400cf3f2ecc60e`
+  - `index.html` SHA-256 `6cfca6199054d6238b8b82d56c3e29b15d866c90195affbf3a03c25509f8450e`
   - `sources.html` SHA-256 `68140561dee85dab80f4975fe7d6156861a6d0fdb7f4646bb557f9a1d0353f45`
-  - `vercel.json` SHA-256 `eb35d7550f86e0d9cea49cc86ba8c5a173395504e9f3c92e45d110d9561265cf`
+  - `vercel.json` SHA-256 `4d30aafacd1aea321da79593eb309ce51fc4ff30a87e581cce1c5c7e6dade2ac`
 
 **Limitation:** no original generator, dataset-build scripts, tests, or local source checkout were found on the Mac or in the Vercel project. This is the working static site as deployed, not the original authoring pipeline. There is no build step in this repository.
 
