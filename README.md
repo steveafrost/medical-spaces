@@ -9,9 +9,9 @@ This repository is a **static export recovered from the production Vercel deploy
 - Vercel project: `medical-spaces` (`steve-frosts-projects`), now connected to this GitHub repository with production branch `main`; the initial import came from deployment source `drop`.
 - Production deployment used for initial recovery: `dpl_AjCP7roM8bNBAA1LgviFaDGCGzoK` (the live deployment changed once during the import; this repository was updated to the newer production deployment, then the footer was updated in this repository).
 - The initial deployment contained exactly these three source files, which matched the live production responses byte-for-byte at retrieval:
-  - `index.html` SHA-256 `4e0827d4c751d394673336de2a6ee9fd1d16b50da8bd23307b6fe4b10b1cff2d`
+  - `index.html` SHA-256 `57f6e62bb086d4a9c46da33ad311378b084c8f00f583e160fd79182328d6c60c`
   - `sources.html` SHA-256 `ab4aa54fbce861558352b8693a165a0f40c310e58393a0d24dda735fbe954556`
-  - `vercel.json` SHA-256 `98bbd5c085f53bca79c676dcc282dd02218cffb54d2815ee6533322ee8cdc59c`
+  - `vercel.json` SHA-256 `f03f3e4dbd4d64272fe1d7892f5f54cf2e9ed925a426983167baece1fb4ff76c`
 
 Favicon assets in the repository reuse the header icon artwork and colors: `favicon.svg` (scalable), `favicon-16x16.png`, `favicon-32x32.png`, and `favicon.ico` (16/32/48).
 
@@ -31,7 +31,7 @@ Open <http://127.0.0.1:4173/>. The sources page is at <http://127.0.0.1:4173/sou
 
 ## Regression check
 
-`ruby tests/fresh-load-regression.rb` starts a local server and checks fresh, reload, back/forward, Demo, Review, and in-session editing behavior in headless Firefox. It requires Ruby's `selenium-webdriver` gem, Firefox, and `python3`.
+`ruby tests/fresh-load-regression.rb` starts a local server and checks fresh, reload, back/forward, Demo, Review, and in-session editing behavior in headless Firefox. It requires Ruby's `selenium-webdriver` gem, Firefox, and `python3`. `ruby tests/saved-choices-regression.rb` checks that saved word decisions apply on Demo reruns and reloads, unsaved words still prompt, edited or removed choices are respected, and unrelated storage is preserved.
 
 ## Privacy and licensing
 

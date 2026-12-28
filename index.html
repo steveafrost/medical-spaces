@@ -98,7 +98,7 @@ body.review-open{overflow:hidden}
 <section id=local hidden aria-label="Local preferences">
 <label><input id=learn type=checkbox autocomplete=off> Learn my choices</label>
 <small id=learnInfo role=status></small>
-<p>Click a split or Keep original to vote once per row. Review ambiguous words each time.</p>
+<p>Click a split or Keep original to save a choice. Saved choices apply automatically; unsaved ambiguous words are reviewed.</p>
 <p>Learning is local to this browser profile. Leave it off on shared devices. Reset erases saved choices.</p>
 <p>Up to 1,000 fingerprints and vote counts can reveal phrase matches. Keep exports private.</p>
 <nav><button id=exportPrefs aria-label="Export preferences">Export</button><button id=importPrefs aria-label="Import preferences">Import</button><input id=prefsFile type=file hidden accept=".json"><button id=erasePrefs>Reset learning</button></nav>
@@ -272,12 +272,18 @@ async function rank(x,p){
  const payload=JSON.stringify([p.salt,...choices]);
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload));
  x.key=hex(new Uint8Array(digest));x.choices=choices;x.salt=p.salt;
+ delete x.preference;delete x.hint;
+ if(x.defaultValue!==undefined)x.value=x.defaultValue;
  const entry=p.rows.find(row=>row[0]===x.key);
  if(!entry||entry.length!==choices.length+1)return;
  const votes=entry.slice(1),score=v=>votes[choices.indexOf(v)];
  x.options.sort((a,b)=>score(b)-score(a));
- if(votes[0]>score(x.options[0])){x.value=x.word;x.hint='Kept by preference'}
- else if(score(x.options[0])>votes[0]&&score(x.options[0])>(score(x.options[1])||0))x.hint='Preferred split first';
+ const top=Math.max(...votes),winners=choices.filter((_,i)=>votes[i]===top);
+ if(top>0&&winners.length===1){
+  const winner=winners[0];
+  x.preference=winner;x.value=winner;
+  x.hint=winner===x.word?'Kept by preference':'Saved choice';
+ }
 }
 function learnChoice(x,opt,tag){
  if(!profile?.enabled||!x.key||x.salt!==profile.salt)return;
@@ -307,18 +313,27 @@ function resetForChange(){
  epoch++;
  if(!source)return;
  if(!items.length){reset();return}
- const current=source;
- for(const x of items){delete x.key;if(!profile||profile.salt!==x.salt){delete x.voted;delete x.added}}
- if(!profile?.enabled){
-   for(const x of items)if(x.tag)x.tag.textContent=x.kind;
-   return
+ const current=source,ticket=epoch,p=profile;
+ for(const x of items){
+   delete x.key;delete x.preference;delete x.hint;
+   if(!p||p.salt!==x.salt){delete x.voted;delete x.added}
+   if(x.defaultValue!==undefined)x.value=x.defaultValue;
  }
- const ticket=epoch,p=profile;
- Promise.all(items.filter(x=>x.options.length).map(async x=>{
-   const tmp={word:x.word,options:x.options.slice()};
-   await rank(tmp,p);
-   if(ticket===epoch&&current===source)Object.assign(x,{key:tmp.key,choices:tmp.choices,salt:tmp.salt})
- })).catch(()=>showLearning('Learning unavailable for this review.'));
+ const finish=()=>{
+   if(ticket!==epoch||current!==source)return;
+   uncertain=items.filter(x=>x.kind==='ambiguous'&&x.options.length&&!x.preference);
+   automatic=items.filter(x=>x.kind==='suggested'&&x.options.length);
+   update();
+   const panel=$('review');
+   if(panel.open){
+     if(uncertain.length)showStep(uncertain,Math.min(lastUncertain,uncertain.length-1),true);
+     else closeReview();
+   }
+ };
+ if(!p?.enabled){finish();return}
+ Promise.all(items.filter(x=>x.options.length).map(x=>rank(x,p)))
+   .then(finish)
+   .catch(()=>{if(ticket===epoch)showLearning('Learning unavailable for this review.')});
 }
 $('erasePrefs').onclick=()=>{
  if(!confirm('Delete all saved spacing choices from this browser and turn off learning?'))return;
@@ -374,16 +389,17 @@ async function run(){
  const ticket=epoch,p=profile,pending=[];
  for(let m of source.matchAll(/[\p{L}\p{M}\p{N}_]+/gu)){
  let word=m[0],r=split(word);if(r.kind==='protected'&&/\d/.test(word))r=clinicalRun(word);if(r.kind==='known'||!/[A-Za-z]/.test(word))continue;
- let x={word,at:m.index,...r,value:r.kind==='suggested'?r.options[0]:r.kind==='ambiguous'?sharedSpaces(word):word};pending.push(x);
+ const baseValue=r.kind==='suggested'?r.options[0]:r.kind==='ambiguous'?sharedSpaces(word):word;
+ let x={word,at:m.index,...r,value:baseValue,defaultValue:baseValue};pending.push(x);
 
  }
  if(p?.enabled){
    try{await Promise.all(pending.filter(x=>x.options.length).map(x=>rank(x,p)))}
-   catch{if(ticket!==epoch)return;showLearning('Learning unavailable. Using standard suggestions.');for(const x of pending){delete x.key;x.value=x.kind==='suggested'?x.options[0]:x.word}}
+   catch{if(ticket!==epoch)return;showLearning('Learning unavailable. Using standard suggestions.');for(const x of pending){delete x.key;delete x.preference;delete x.hint;if(x.defaultValue!==undefined)x.value=x.defaultValue}}
  }
  if(ticket!==epoch)return;
  items=pending;lastAutomatic=lastUncertain=0;
- uncertain=items.filter(x=>x.kind==='ambiguous'&&x.options.length);
+ uncertain=items.filter(x=>x.kind==='ambiguous'&&x.options.length&&!x.preference);
  automatic=items.filter(x=>x.kind==='suggested'&&x.options.length);
  update();
  if(uncertain.length)showStep(uncertain,0,true)
